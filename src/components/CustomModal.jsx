@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, View, Text, Modal, TouchableOpacity, Dimensions } from 'react-native';
-import { colors } from '../utils/colors';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Animatable from 'react-native-animatable';
@@ -20,10 +19,10 @@ const CustomModal = ({ visible, title, message, onClose, type = 'info', onConfir
 
     const getColor = () => {
         switch (type) {
-            case 'error': return '#FF5252';
-            case 'success': return '#00E676';
-            case 'warning': return '#FFAB00';
-            default: return '#448AFF';
+            case 'error': return '#F56565';
+            case 'success': return '#48BB78';
+            case 'warning': return '#ED8936';
+            default: return '#4299E1';
         }
     };
 
@@ -44,18 +43,16 @@ const CustomModal = ({ visible, title, message, onClose, type = 'info', onConfir
                         duration={300}
                         style={styles.modalContainer}
                     >
+                        {/* Light Theme Background */}
                         <LinearGradient
-                            colors={['#5a4dc0ff', '#000020']}
+                            colors={['#FFFFFF', '#F7FAFC']}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 1 }}
                             style={styles.gradientBackground}
                         >
-                            {/* Glass Border */}
-                            <View style={styles.glassBorder} />
-
                             {/* Icon Header */}
-                            <View style={[styles.iconContainer, { backgroundColor: themeColor + '20' }]}>
-                                <MaterialCommunityIcons name={iconName} size={40} color={themeColor} />
+                            <View style={[styles.iconContainer, { backgroundColor: themeColor + '15' }]}>
+                                <MaterialCommunityIcons name={iconName} size={36} color={themeColor} />
                             </View>
 
                             <Text style={styles.title}>{title}</Text>
@@ -73,24 +70,16 @@ const CustomModal = ({ visible, title, message, onClose, type = 'info', onConfir
 
                                         <TouchableOpacity
                                             onPress={onConfirm}
-                                            style={[styles.button, { backgroundColor: themeColor }]}
+                                            style={[styles.button, { backgroundColor: themeColor, shadowColor: themeColor }]}
                                         >
-                                            <LinearGradient
-                                                colors={['rgba(255,255,255,0.2)', 'transparent']}
-                                                style={StyleSheet.absoluteFill}
-                                            />
                                             <Text style={styles.confirmText}>Confirm</Text>
                                         </TouchableOpacity>
                                     </>
                                 ) : (
                                     <TouchableOpacity
                                         onPress={onClose}
-                                        style={[styles.button, { backgroundColor: themeColor, width: '100%' }]}
+                                        style={[styles.button, { backgroundColor: themeColor, width: '100%', shadowColor: themeColor }]}
                                     >
-                                        <LinearGradient
-                                            colors={['rgba(255,255,255,0.2)', 'transparent']}
-                                            style={StyleSheet.absoluteFill}
-                                        />
                                         <Text style={styles.confirmText}>Okay</Text>
                                     </TouchableOpacity>
                                 )}
@@ -106,7 +95,7 @@ const CustomModal = ({ visible, title, message, onClose, type = 'info', onConfir
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.85)', // Darker overlay for focus
+        backgroundColor: 'rgba(0, 0, 0, 0.4)', // Slightly lighter backdrop
         justifyContent: 'center',
         alignItems: 'center',
         padding: 20,
@@ -115,23 +104,20 @@ const styles = StyleSheet.create({
         width: width * 0.85,
         borderRadius: 24,
         overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-        elevation: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.5,
-        shadowRadius: 20,
+        // Modern shadow
+        shadowColor: "#000",
+        shadowOffset: {
+            width: 0,
+            height: 10,
+        },
+        shadowOpacity: 0.15,
+        shadowRadius: 24,
+        elevation: 10,
     },
     gradientBackground: {
         padding: 24,
         alignItems: 'center',
-    },
-    glassBorder: {
-        ...StyleSheet.absoluteFillObject,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-        borderRadius: 24,
+        backgroundColor: '#fff',
     },
     iconContainer: {
         width: 70,
@@ -140,22 +126,19 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 20,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
     },
     title: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
+        fontSize: 20,
+        fontWeight: '800',
+        color: '#1A202C', // Dark Navy
         marginBottom: 10,
         textAlign: 'center',
-        letterSpacing: 0.5,
     },
     message: {
         fontSize: 15,
-        color: 'rgba(255,255,255,0.7)',
+        color: '#718096', // Slate Gray
         textAlign: 'center',
-        marginBottom: 30,
+        marginBottom: 25,
         lineHeight: 22,
     },
     buttonContainer: {
@@ -170,24 +153,26 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginHorizontal: 6,
-        overflow: 'hidden',
-        position: 'relative',
+        // Button Shadow
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4,
     },
     cancelButton: {
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
+        backgroundColor: '#EDF2F7', // Light Gray
+        shadowColor: '#CBD5E0',
     },
     cancelText: {
-        color: 'rgba(255,255,255,0.8)',
-        fontWeight: '600',
+        color: '#4A5568',
         fontSize: 16,
+        fontWeight: '700',
     },
     confirmText: {
         color: '#FFFFFF',
-        fontWeight: 'bold',
         fontSize: 16,
-    }
+        fontWeight: '700',
+    },
 });
 
 export default CustomModal;

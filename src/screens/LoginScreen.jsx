@@ -8,7 +8,9 @@ import {
     ScrollView,
     Image,
     Dimensions,
-    TouchableOpacity
+    TouchableOpacity,
+    Keyboard,
+    TouchableWithoutFeedback
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import Background from '../components/Background';
@@ -27,8 +29,8 @@ const BRAND_COLOR = colors.primary || '#1a237e';
 
 const LoginScreen = () => {
     const navigation = useNavigation();
-    const [userid, setUserid] = useState('sandeep');
-    const [password, setPassword] = useState('Sandeep@2025');
+    const [userid, setUserid] = useState('');
+    const [password, setPassword] = useState('');
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [loading, setLoading] = useState(false);
 
@@ -65,84 +67,81 @@ const LoginScreen = () => {
 
     return (
         <Background>
-            {/* --- NEW: Background Decorative Layer --- */}
-            <View style={styles.backgroundDecorContainer} pointerEvents="none">
-                {/* Subtle glowing blobs to create depth like the reference site */}
-                <View style={styles.decorativeBlobTop} />
-                <View style={styles.decorativeBlobBottom} />
-
-                {/* Faint Background Logo3 Illustration */}
-                <Image
-                    source={require('../../assets/logo3.png')}
-                    style={styles.backgroundImageWatermark}
-                />
-            </View>
-            {/* ---------------------------------------- */}
-
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={styles.container}
             >
-                <ScrollView
-                    contentContainerStyle={styles.scrollContent}
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                >
-                    <View style={styles.glassCard}>
-                        {/* Header Section */}
-                        <View style={styles.headerContainer}>
-                            <View style={styles.logoWrapper}>
-                                {/* Increased logo size slightly for prominence */}
-                                <Logo width={180} height={60} />
+                <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+                    <View style={{ flex: 1 }}>
+                        <ScrollView
+                            contentContainerStyle={styles.scrollContent}
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                        >
+                            {/* --- Background Decorative Layer (Now Scrolls with Page) --- */}
+                            <View style={styles.backgroundDecorScrollable} pointerEvents="none">
+                                {/* Subtle glowing blobs */}
+                                <View style={styles.decorativeBlobTop} />
+                                <View style={styles.decorativeBlobBottom} />
+
+                                {/* Faint Background Logo3 Illustration */}
+                                <Image
+                                    source={require('../../assets/logo3.png')}
+                                    style={styles.backgroundImageWatermark}
+                                />
                             </View>
-                            <Text style={styles.title}>Welcome Back</Text>
-                            <Text style={styles.subtitle}>Sign in to continue to your dashboard</Text>
-                        </View>
+                            {/* ----------------------------------------------------- */}
 
-                        {/* REMOVED: The inline illustration container was here. 
-                           It is now in the background layer above.
-                        */}
+                            <View style={styles.glassCard}>
+                                {/* Header Section */}
+                                <View style={styles.headerContainer}>
+                                    <View style={styles.logoWrapper}>
+                                        <Logo width={180} height={60} />
+                                    </View>
+                                    <Text style={styles.title}>Welcome Back</Text>
+                                    <Text style={styles.subtitle}>Sign in to continue to your dashboard</Text>
+                                </View>
 
-                        {/* Form Section */}
-                        <View style={styles.formContainer}>
-                            <AppInput
-                                label="User ID"
-                                value={userid}
-                                onChangeText={setUserid}
-                                leftIcon="account-outline"
-                                placeholder="Enter your ID"
-                                containerStyle={styles.inputContainer}
-                                inputStyle={styles.inputField}
-                                labelStyle={styles.inputLabel}
-                            />
+                                {/* Form Section */}
+                                <View style={styles.formContainer}>
+                                    <AppInput
+                                        label="User ID"
+                                        value={userid}
+                                        onChangeText={setUserid}
+                                        leftIcon="account-outline"
+                                        placeholder="Enter your ID"
+                                        containerStyle={styles.inputContainer}
+                                        inputStyle={styles.inputField}
+                                        labelStyle={styles.inputLabel}
+                                    />
 
-                            <AppInput
-                                label="Password"
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!isPasswordVisible}
-                                leftIcon="lock-outline"
-                                placeholder="Enter your password"
-                                containerStyle={styles.inputContainer}
-                                inputStyle={styles.inputField}
-                                labelStyle={styles.inputLabel}
-                                rightIcon={isPasswordVisible ? 'eye-off' : 'eye'}
-                                onRightIconPress={() => setIsPasswordVisible(!isPasswordVisible)}
-                            />
+                                    <AppInput
+                                        label="Password"
+                                        value={password}
+                                        onChangeText={setPassword}
+                                        secureTextEntry={!isPasswordVisible}
+                                        leftIcon="lock-outline"
+                                        placeholder="Enter your password"
+                                        containerStyle={styles.inputContainer}
+                                        inputStyle={styles.inputField}
+                                        labelStyle={styles.inputLabel}
+                                        rightIcon={isPasswordVisible ? 'eye-off' : 'eye'}
+                                        onRightIconPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                                    />
 
-
-
-                            <AppButton
-                                title="LOGIN"
-                                onPress={handleLogin}
-                                loading={loading}
-                                style={styles.loginButton} // Keep container styles (shadows etc)
-                                buttonColor={BRAND_COLOR} // Explicitly set color prop
-                                labelStyle={styles.loginButtonText} // Correctly pass label styles
-                            />
-                        </View>
+                                    <AppButton
+                                        title="LOGIN"
+                                        onPress={handleLogin}
+                                        loading={loading}
+                                        style={styles.loginButton}
+                                        buttonColor={BRAND_COLOR}
+                                        labelStyle={styles.loginButtonText}
+                                    />
+                                </View>
+                            </View>
+                        </ScrollView>
                     </View>
-                </ScrollView>
+                </TouchableWithoutFeedback>
             </KeyboardAvoidingView>
 
             <CustomModal
@@ -161,22 +160,23 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     // --- New Background Styles ---
-    backgroundDecorContainer: {
-        ...StyleSheet.absoluteFillObject,
-        zIndex: 0, // Behind the main content
+    backgroundDecorScrollable: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: width,
+        height: height, // Fixed screen height to avoid squishing
+        zIndex: 0,
         overflow: 'hidden',
         justifyContent: 'center',
         alignItems: 'center',
     },
     backgroundImageWatermark: {
         position: 'absolute',
-        bottom: 0, // Align to bottom
-        // right: -width * 0.2, // Offset to right
-        // width: width * 1.0, // Make it large
-
+        bottom: 0,
         zIndex: 99,
         height: width * 1.0,
-        opacity: 0.15, // Increased opacity for visibility
+        opacity: 0.15,
         resizeMode: 'contain',
         transform: [{ rotate: '-15deg' }],
     },
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
         height: width * 0.8,
         borderRadius: width * 0.4,
         backgroundColor: BRAND_COLOR,
-        opacity: 0.05, // Faint glow
+        opacity: 0.05,
     },
     decorativeBlobBottom: {
         position: 'absolute',
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
         height: width * 0.6,
         borderRadius: width * 0.3,
         backgroundColor: BRAND_COLOR,
-        opacity: 0.08, // Faint glow
+        opacity: 0.05,
     },
     // ---------------------------
 
@@ -207,9 +207,9 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         padding: 20,
         paddingBottom: 40,
-        zIndex: 1, // Ensure content sits above background
+        minHeight: height, // Ensure full height scroll area
     },
-    // The "Glass" Card Effect - Made slightly more solid for better contrast against background patterns
+    // The "Glass" Card Effect
     glassCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 24,
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
         width: '100%',
         maxWidth: 420,
         alignSelf: 'center',
-        // Deeper, softer shadow for a "floating" effect
         shadowColor: BRAND_COLOR,
         shadowOffset: {
             width: 0,
@@ -228,7 +227,8 @@ const styles = StyleSheet.create({
         shadowRadius: 25,
         elevation: 15,
         borderWidth: 1,
-        borderColor: '#F0F2F5', // Subtle crisp border
+        borderColor: '#F0F2F5',
+        zIndex: 10, // Above background
     },
     headerContainer: {
         alignItems: 'center',
@@ -296,7 +296,6 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.4,
         shadowRadius: 10,
         elevation: 6,
-        // backgroundColor: BRAND_COLOR, // Removed: Passed via buttonColor prop
     },
     loginButtonText: {
         fontSize: 17,

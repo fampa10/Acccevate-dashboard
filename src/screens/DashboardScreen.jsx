@@ -11,7 +11,9 @@ import {
     StatusBar,
     Platform,
     Animated,
-    Easing
+    Easing,
+    Modal,
+    TouchableWithoutFeedback
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
@@ -23,23 +25,34 @@ import { removeToken } from '../utils/storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const { width } = Dimensions.get('window');
+const DRAWER_WIDTH = width * 0.75;
+
+// --- PREMIUM PASTEL PALETTE ---
+const PASTEL_PALETTE = [
+    '#E3F2FD', // Light Blue
+    '#E0F2F1', // Light Teal
+    '#F3E5F5', // Light Lavender
+    '#FFF8E1', // Light Amber
+    '#FCE4EC', // Light Pink
+    '#E8EAF6', // Light Indigo
+    '#F1F8E9', // Light Green
+    '#FFF3E0', // Light Orange
+];
 
 // --- THEME CONFIGURATION ---
 const THEME = {
-    gradientStart: '#1565c0',  // Bright Royal Blue
-    gradientMiddle: '#0e1844', // Deep Navy
-    gradientEnd: '#000020',    // Almost Black
+    textPrimary: '#1A202C',   // Very Dark Gray (Almost Black)
+    textSecondary: '#718096', // Slate Gray
+    textLight: '#FFFFFF',
 
-    white: '#FFFFFF',
-    glassBorder: 'rgba(255,255,255,0.15)',
-    glassFill: 'rgba(255,255,255,0.05)',
+    glassFill: 'rgba(255, 255, 255, 0.85)', // Increased opacity for better contrast against full color bg
+    glassBorder: 'rgba(255, 255, 255, 0.6)',
 
-    // Semantic Colors
-    gold: '#FFD700',
-    success: '#00E676',
-    danger: '#FF5252',
-    boy: '#448AFF',    // Blue for boys
-    girl: '#FF4081',   // Pink for girls
+    // Semantic
+    success: '#48BB78',
+    danger: '#F56565',
+    boy: '#4299E1',
+    girl: '#ED64A6',
 };
 
 const DashboardScreen = () => {
@@ -51,22 +64,34 @@ const DashboardScreen = () => {
     const [modalVisible, setModalVisible] = useState(false);
     const [activeBanner, setActiveBanner] = useState(0);
 
-    // Dynamic Color from API (default to Gold if not found)
-    const dynamicColor = dashboardData?.dashboard?.color?.dynamic_color || THEME.gold;
+    // Theme State
+    const [currentThemeColor, setCurrentThemeColor] = useState(PASTEL_PALETTE[0]);
+
+    // Drawer State
+    const [drawerVisible, setDrawerVisible] = useState(false);
+    const drawerAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+    const backdropAnim = useRef(new Animated.Value(0)).current;
 
     // Animation Values
     const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(50)).current; // Slide up from 50px
+    const slideAnim = useRef(new Animated.Value(50)).current;
 
-    // Get Today's Date for Header
     const today = new Date().toLocaleDateString('en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long'
     });
 
+    const randomizeTheme = () => {
+        const randomIndex = Math.floor(Math.random() * PASTEL_PALETTE.length);
+        setCurrentThemeColor(PASTEL_PALETTE[randomIndex]);
+    };
+
     const loadData = async () => {
         try {
+            // Randomize color on load/refresh
+            randomizeTheme();
+
             const data = await getDashboardData();
 
             if (data?.status === false && (data?.msg?.includes('Invalid') || data?.msg?.includes('expired'))) {
@@ -81,7 +106,7 @@ const DashboardScreen = () => {
             }
 
             setDashboardData(data);
-            startEntryAnimation(); // Trigger animation on data load
+            startEntryAnimation();
         } catch (error) {
             console.log('Dashboard fetch error', error);
             if (error.response?.status === 401) {
@@ -105,7 +130,7 @@ const DashboardScreen = () => {
                 easing: Easing.out(Easing.exp),
             }),
             Animated.timing(slideAnim, {
-                toValue: 0, // Slide to original position
+                toValue: 0,
                 duration: 600,
                 useNativeDriver: true,
                 easing: Easing.out(Easing.cubic),
@@ -128,6 +153,39 @@ const DashboardScreen = () => {
         navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
     };
 
+    const toggleDrawer = (show) => {
+        if (show) {
+            setDrawerVisible(true);
+            Animated.parallel([
+                Animated.timing(drawerAnim, {
+                    toValue: 0,
+                    duration: 300,
+                    useNativeDriver: true,
+                    easing: Easing.out(Easing.cubic),
+                }),
+                Animated.timing(backdropAnim, {
+                    toValue: 1,
+                    duration: 300,
+                    useNativeDriver: true,
+                }),
+            ]).start();
+        } else {
+            Animated.parallel([
+                Animated.timing(drawerAnim, {
+                    toValue: -DRAWER_WIDTH,
+                    duration: 250,
+                    useNativeDriver: true,
+                    easing: Easing.in(Easing.cubic),
+                }),
+                Animated.timing(backdropAnim, {
+                    toValue: 0,
+                    duration: 250,
+                    useNativeDriver: true,
+                }),
+            ]).start(() => setDrawerVisible(false));
+        }
+    };
+
     // Auto-Scroll Carousel
     useEffect(() => {
         const banners = dashboardData?.dashboard?.carousel || [];
@@ -139,14 +197,86 @@ const DashboardScreen = () => {
                 scrollViewRef.current?.scrollTo({ x: next * (width - 40), animated: true });
                 return next;
             });
-        }, 3000); // 3 seconds loop
+        }, 3000);
 
         return () => clearInterval(interval);
     }, [dashboardData]);
 
-    // --- SUB-COMPONENTS ---
 
+    // --- SUB-COMPONENTS ---
     const scrollViewRef = useRef(null);
+
+    const renderCustomDrawer = () => {
+        if (!drawerVisible) return null;
+
+        return (
+            <Modal
+                transparent
+                visible={drawerVisible}
+                animationType="none"
+                onRequestClose={() => toggleDrawer(false)}
+            >
+                <View style={styles.drawerOverlay}>
+                    <TouchableWithoutFeedback onPress={() => toggleDrawer(false)}>
+                        <Animated.View style={[styles.drawerBackdrop, { opacity: backdropAnim }]} />
+                    </TouchableWithoutFeedback>
+
+                    <Animated.View style={[styles.drawerContent, { transform: [{ translateX: drawerAnim }] }]}>
+                        {/* Drawer Gradient Background */}
+                        <LinearGradient
+                            colors={[currentThemeColor, '#FFFFFF']}
+                            style={StyleSheet.absoluteFillObject}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 0, y: 0.3 }}
+                        />
+
+                        <View style={styles.drawerInner}>
+                            <View style={styles.drawerHeader}>
+                                <View style={[styles.drawerAvatarContainer, { borderColor: THEME.textPrimary }]}>
+                                    <Image
+                                        source={{ uri: `https://ui-avatars.com/api/?name=${username}&background=random&color=fff&size=128&bold=true` }}
+                                        style={styles.drawerAvatar}
+                                    />
+                                </View>
+                                <Text style={[styles.drawerUsername, { color: THEME.textPrimary }]}>{username}</Text>
+                                <Text style={[styles.drawerHandle, { color: THEME.textSecondary }]}>@{username.toLowerCase().replace(/\s/g, '')}</Text>
+                            </View>
+
+                            <ScrollView style={{ flex: 1, paddingTop: 10 }}>
+                                <Text style={[styles.drawerSectionLabel, { color: THEME.textSecondary }]}>MENU</Text>
+
+                                <TouchableOpacity
+                                    style={[styles.drawerItem, { backgroundColor: 'rgba(0,0,0,0.05)' }]}
+                                    onPress={() => toggleDrawer(false)}
+                                >
+                                    <MaterialCommunityIcons name="view-dashboard-variant" size={24} color={THEME.textPrimary} />
+                                    <Text style={[styles.drawerItemLabel, { color: THEME.textPrimary, fontWeight: '700' }]}>Dashboard</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity style={styles.drawerItem} onPress={() => { toggleDrawer(false); navigation.navigate('Profile'); }}>
+                                    <MaterialCommunityIcons name="account-circle-outline" size={24} color={THEME.textSecondary} />
+                                    <Text style={[styles.drawerItemLabel, { color: THEME.textPrimary }]}>Profile</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity style={styles.drawerItem} onPress={() => { toggleDrawer(false); navigation.navigate('Configurations'); }}>
+                                    <MaterialCommunityIcons name="cog-outline" size={24} color={THEME.textSecondary} />
+                                    <Text style={[styles.drawerItemLabel, { color: THEME.textPrimary }]}>Configurations</Text>
+                                </TouchableOpacity>
+                            </ScrollView>
+
+                            <View style={[styles.drawerBottom, { borderTopColor: 'rgba(0,0,0,0.05)' }]}>
+                                <TouchableOpacity onPress={() => setModalVisible(true)} style={[styles.logoutBtn, { backgroundColor: '#FFF5F5' }]}>
+                                    <MaterialCommunityIcons name="logout-variant" color={THEME.danger} size={22} style={{ marginRight: 10 }} />
+                                    <Text style={[styles.logoutText, { color: THEME.danger }]}>Sign Out</Text>
+                                </TouchableOpacity>
+                                <Text style={[styles.versionText, { color: THEME.textSecondary }]}>Version 1.0.0</Text>
+                            </View>
+                        </View>
+                    </Animated.View>
+                </View>
+            </Modal>
+        );
+    };
 
     const renderCarousel = () => {
         const banners = dashboardData?.dashboard?.carousel || [];
@@ -161,8 +291,6 @@ const DashboardScreen = () => {
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.carouselContainer}
                     onScroll={(e) => {
-                        // Only update state on manual scroll if we want to pause auto-scroll? 
-                        // For simplicity, just sync state.
                         const slide = Math.ceil(e.nativeEvent.contentOffset.x / (width - 40));
                         if (slide !== activeBanner) setActiveBanner(slide);
                     }}
@@ -172,13 +300,12 @@ const DashboardScreen = () => {
                         <View key={index} style={styles.bannerWrapper}>
                             <Image source={{ uri: url }} style={styles.bannerImage} />
                             <LinearGradient
-                                colors={['transparent', 'rgba(0,0,0,0.5)']}
+                                colors={['transparent', 'rgba(0,0,0,0.3)']}
                                 style={StyleSheet.absoluteFill}
                             />
                         </View>
                     ))}
                 </ScrollView>
-                {/* Pagination Dots */}
                 <View style={styles.paginationContainer}>
                     {banners.map((_, index) => (
                         <View
@@ -186,8 +313,8 @@ const DashboardScreen = () => {
                             style={[
                                 styles.paginationDot,
                                 activeBanner === index
-                                    ? { backgroundColor: dynamicColor, width: 20 }
-                                    : { backgroundColor: 'rgba(255,255,255,0.3)' }
+                                    ? { backgroundColor: THEME.textPrimary, width: 20, opacity: 0.8 }
+                                    : { backgroundColor: 'rgba(0,0,0,0.2)' }
                             ]}
                         />
                     ))}
@@ -201,54 +328,59 @@ const DashboardScreen = () => {
 
         return (
             <Animated.View style={[styles.sectionContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-                <LinearGradient
-                    colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.03)']}
-                    style={[styles.financeCard, { borderColor: dynamicColor + '40' }]} // Dynamic Border
-                >
-                    {/* Decorative Background Circles for Texture */}
-                    <View style={[styles.bgCircle, { top: -30, right: -30, width: 100, height: 100 }]} />
-                    <View style={[styles.bgCircle, { bottom: -50, left: -20, width: 150, height: 150 }]} />
+                {/* Premium Glass Card */}
+                <View style={[styles.cardBase, styles.shadowProp]}>
+                    <LinearGradient
+                        colors={[THEME.glassFill, 'rgba(255,255,255,0.95)']}
+                        style={StyleSheet.absoluteFillObject}
+                    />
 
-                    {/* Header */}
-                    <View style={styles.financeHeader}>
-                        <View>
-                            <Text style={[styles.labelFaint, { color: dynamicColor }]}>TOTAL REVENUE</Text>
-                            <Text style={styles.bigMoneyText}>
-                                ₹ {amountData.Total?.toLocaleString() || '0'}
-                            </Text>
+                    {/* Top Accent Line (Classy) */}
+                    <View style={{ height: 3, width: '40%', backgroundColor: currentThemeColor, alignSelf: 'center', borderRadius: 2, marginTop: 4 }} />
+
+                    <View style={{ padding: 24 }}>
+                        {/* Header */}
+                        <View style={styles.financeHeader}>
+                            <View>
+                                <Text style={[styles.labelFaint, { color: THEME.textSecondary }]}>TOTAL REVENUE</Text>
+                                <Text style={[styles.bigMoneyText, { color: THEME.textPrimary }]}>
+                                    ₹ {amountData.Total?.toLocaleString() || '0'}
+                                </Text>
+                            </View>
+                            <View style={[styles.iconCircle, { backgroundColor: currentThemeColor }]}>
+                                {/* Using darker icon color for contrast on pastel */}
+                                <MaterialCommunityIcons name="finance" size={26} color={'rgba(0,0,0,0.6)'} />
+                            </View>
                         </View>
-                        <View style={[styles.iconCircle, { backgroundColor: dynamicColor + '20' }]}>
-                            <MaterialCommunityIcons name="chart-timeline-variant" size={24} color={dynamicColor} />
+
+                        <View style={[styles.divider, { backgroundColor: 'rgba(0,0,0,0.05)' }]} />
+
+                        {/* Breakdown */}
+                        <View style={styles.financeRow}>
+                            <View style={styles.financeItem}>
+                                <View style={styles.financeLabelRow}>
+                                    <View style={[styles.dot, { backgroundColor: THEME.success }]} />
+                                    <Text style={[styles.labelFaint, { color: THEME.textSecondary }]}>Collected</Text>
+                                </View>
+                                <Text style={[styles.valueText, { color: THEME.textPrimary }]}>
+                                    ₹ {amountData.Paid?.toLocaleString() || '0'}
+                                </Text>
+                            </View>
+
+                            <View style={[styles.verticalDivider, { backgroundColor: 'rgba(0,0,0,0.05)' }]} />
+
+                            <View style={styles.financeItem}>
+                                <View style={styles.financeLabelRow}>
+                                    <View style={[styles.dot, { backgroundColor: THEME.danger }]} />
+                                    <Text style={[styles.labelFaint, { color: THEME.textSecondary }]}>Pending</Text>
+                                </View>
+                                <Text style={[styles.valueText, { color: THEME.textPrimary }]}>
+                                    ₹ {amountData.due?.toLocaleString() || '0'}
+                                </Text>
+                            </View>
                         </View>
                     </View>
-
-                    <View style={styles.divider} />
-
-                    {/* Breakdown */}
-                    <View style={styles.financeRow}>
-                        <View style={styles.financeItem}>
-                            <View style={styles.financeLabelRow}>
-                                <View style={[styles.dot, { backgroundColor: THEME.success }]} />
-                                <Text style={styles.labelFaint}>Collected</Text>
-                            </View>
-                            <Text style={styles.valueText}>
-                                ₹ {amountData.Paid?.toLocaleString() || '0'}
-                            </Text>
-                        </View>
-
-                        <View style={styles.verticalDivider} />
-
-                        <View style={styles.financeItem}>
-                            <View style={styles.financeLabelRow}>
-                                <View style={[styles.dot, { backgroundColor: THEME.danger }]} />
-                                <Text style={styles.labelFaint}>Pending</Text>
-                            </View>
-                            <Text style={styles.valueText}>
-                                ₹ {amountData.due?.toLocaleString() || '0'}
-                            </Text>
-                        </View>
-                    </View>
-                </LinearGradient>
+                </View>
             </Animated.View>
         );
     };
@@ -259,63 +391,58 @@ const DashboardScreen = () => {
         const girls = parseInt(studentData.Girl || 0);
         const total = boys + girls;
 
-        // Calculate percentages for the bar
         const boyPercent = total > 0 ? (boys / total) * 100 : 0;
         const girlPercent = total > 0 ? (girls / total) * 100 : 0;
 
         return (
             <Animated.View style={[styles.sectionContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-                <Text style={styles.sectionTitle}>Demographics</Text>
+                <Text style={[styles.sectionTitle, { color: THEME.textPrimary }]}>Demographics</Text>
 
-                <LinearGradient
-                    colors={[THEME.glassFill, 'rgba(0,0,0,0.2)']}
-                    style={styles.demographicsCard}
-                >
-                    <View style={styles.glassBorder} />
+                <View style={[styles.cardBase, styles.shadowProp, { padding: 24 }]}>
+                    <LinearGradient
+                        colors={[THEME.glassFill, 'rgba(255,255,255,0.95)']}
+                        style={StyleSheet.absoluteFillObject}
+                    />
 
                     <View style={styles.demoHeader}>
                         <View>
-                            <Text style={styles.statTotalLabel}>Total Students</Text>
-                            <Text style={styles.statTotalValue}>{total}</Text>
+                            <Text style={[styles.statTotalLabel, { color: THEME.textSecondary }]}>Total Students</Text>
+                            <Text style={[styles.statTotalValue, { color: THEME.textPrimary }]}>{total}</Text>
                         </View>
-                        <MaterialCommunityIcons name="school-outline" size={32} color="rgba(255,255,255,0.5)" />
+                        <View style={{ backgroundColor: currentThemeColor, padding: 10, borderRadius: 14 }}>
+                            <MaterialCommunityIcons name="school-outline" size={28} color="rgba(0,0,0,0.7)" />
+                        </View>
                     </View>
 
-                    {/* Visual Bar Graph */}
-                    <View style={styles.barContainer}>
-                        <View style={[styles.barSegment, { width: `${boyPercent}%`, backgroundColor: THEME.boy, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }]} />
-                        <View style={[styles.barSegment, { width: `${girlPercent}%`, backgroundColor: THEME.girl, borderTopRightRadius: 4, borderBottomRightRadius: 4 }]} />
+                    {/* Classy Thin Bar */}
+                    <View style={[styles.barContainer, { backgroundColor: '#EDF2F7' }]}>
+                        <View style={[styles.barSegment, { width: `${boyPercent}%`, backgroundColor: THEME.boy }]} />
+                        <View style={[styles.barSegment, { width: `${girlPercent}%`, backgroundColor: THEME.girl }]} />
                     </View>
 
-                    {/* Legend */}
                     <View style={styles.demoLegend}>
                         <View style={styles.legendItem}>
                             <View style={[styles.legendDot, { backgroundColor: THEME.boy }]} />
-                            <Text style={styles.legendText}>Boys: <Text style={styles.legendValue}>{boys}</Text></Text>
+                            <Text style={[styles.legendText, { color: THEME.textSecondary }]}>Boys: <Text style={[styles.legendValue, { color: THEME.textPrimary }]}>{boys}</Text></Text>
                         </View>
                         <View style={styles.legendItem}>
                             <View style={[styles.legendDot, { backgroundColor: THEME.girl }]} />
-                            <Text style={styles.legendText}>Girls: <Text style={styles.legendValue}>{girls}</Text></Text>
+                            <Text style={[styles.legendText, { color: THEME.textSecondary }]}>Girls: <Text style={[styles.legendValue, { color: THEME.textPrimary }]}>{girls}</Text></Text>
                         </View>
                     </View>
-                </LinearGradient>
+                </View>
             </Animated.View>
         );
     };
 
     const QuickActionItem = ({ icon, title, color }) => (
-        <TouchableOpacity style={styles.actionItem} activeOpacity={0.7}>
-            <LinearGradient
-                colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.01)']}
-                style={styles.actionGradient}
-            >
-                <View style={styles.glassBorder} />
-                <View style={[styles.actionIconCircle, { backgroundColor: color + '20' }]}>
-                    <MaterialCommunityIcons name={icon} size={26} color={color} />
+        <TouchableOpacity style={[styles.actionItem, styles.shadowProp]} activeOpacity={0.7}>
+            <View style={[styles.actionContent, { backgroundColor: 'rgba(255,255,255,0.9)' }]}>
+                <View style={[styles.actionIconCircle, { backgroundColor: color + '15' }]}>
+                    <MaterialCommunityIcons name={icon} size={24} color={color} />
                 </View>
-                <Text style={styles.actionText}>{title}</Text>
-                <MaterialCommunityIcons name="chevron-right" size={20} color="rgba(255,255,255,0.3)" style={styles.actionArrow} />
-            </LinearGradient>
+                <Text style={[styles.actionText, { color: THEME.textPrimary }]}>{title}</Text>
+            </View>
         </TouchableOpacity>
     );
 
@@ -323,20 +450,23 @@ const DashboardScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={THEME.gradientStart} />
+            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
 
-            {/* --- GLOBAL BACKGROUND GRADIENT --- */}
+            {/* --- RANDOMIZED CLASSY BACKGROUND --- */}
+            {/* Extended Gradient to cover more of the screen */}
             <LinearGradient
-                colors={[THEME.gradientStart, THEME.gradientMiddle, THEME.gradientEnd]}
+                colors={[currentThemeColor, currentThemeColor, '#FFFFFF']}
+                locations={[0, 0.5, 1]}
                 style={StyleSheet.absoluteFill}
                 start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+                end={{ x: 0, y: 1 }}
             />
-
-            {/* --- WATERMARK --- */}
-            <View style={styles.watermarkContainer} pointerEvents="none">
-                <MaterialCommunityIcons name="shield-account-outline" size={450} color="rgba(255,255,255,0.02)" />
-            </View>
+            {/* Subtle Overlay Gradient for Depth */}
+            <LinearGradient
+                colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0.5)']}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+            />
 
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
@@ -344,21 +474,31 @@ const DashboardScreen = () => {
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={onRefresh}
-                        tintColor={THEME.white}
-                        colors={[dynamicColor]} // Dynamic Refresh Spinner
+                        tintColor={THEME.textPrimary}
+                        colors={[THEME.textPrimary]}
                     />
                 }
                 showsVerticalScrollIndicator={false}
             >
                 {/* HEADER */}
                 <View style={styles.header}>
-                    <View>
-                        <Text style={styles.dateText}>{today}</Text>
-                        <Text style={styles.greeting}>Hello, {username}</Text>
+                    {/* TRANSPARENT HAMBURGER BUTTON */}
+                    <TouchableOpacity
+                        onPress={() => toggleDrawer(true)}
+                        style={styles.transparentMenuBtn}
+                        activeOpacity={0.6}
+                    >
+                        <MaterialCommunityIcons name="sort-variant" size={30} color={THEME.textPrimary} />
+                    </TouchableOpacity>
+
+                    <View style={{ flex: 1, paddingHorizontal: 15 }}>
+                        <Text style={[styles.dateText, { color: THEME.textSecondary }]}>{today}</Text>
+                        <Text style={[styles.greeting, { color: THEME.textPrimary }]}>Hello, {username}</Text>
                     </View>
-                    <TouchableOpacity onPress={() => setModalVisible(true)} style={[styles.profileBtn, { borderColor: dynamicColor + '40' }]}>
+
+                    <TouchableOpacity onPress={() => setModalVisible(true)} style={styles.profileBtn}>
                         <Image
-                            source={{ uri: `https://ui-avatars.com/api/?name=${username}&background=${dynamicColor.replace('#', '')}&color=000&size=128&bold=true` }}
+                            source={{ uri: `https://ui-avatars.com/api/?name=${username}&background=0D0D0D&color=fff&size=128&bold=true` }}
                             style={styles.avatar}
                         />
                     </TouchableOpacity>
@@ -375,12 +515,12 @@ const DashboardScreen = () => {
 
                 {/* QUICK ACTIONS */}
                 <Animated.View style={[styles.sectionContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-                    <Text style={styles.sectionTitle}>Quick Access</Text>
+                    <Text style={[styles.sectionTitle, { color: THEME.textPrimary }]}>Quick Access</Text>
                     <View style={styles.grid}>
-                        <QuickActionItem icon="file-document-outline" title="Reports" color="#FFAB00" />
-                        <QuickActionItem icon="calendar-check" title="Attendance" color="#00E676" />
-                        <QuickActionItem icon="bus-marker" title="Transport" color="#2979FF" />
-                        <QuickActionItem icon="cog-outline" title="Configuration" color="#EA80FC" />
+                        <QuickActionItem icon="file-document-outline" title="Reports" color="#D97706" />
+                        <QuickActionItem icon="calendar-check" title="Attendance" color="#059669" />
+                        <QuickActionItem icon="bus-marker" title="Transport" color="#2563EB" />
+                        <QuickActionItem icon="cog-outline" title="Configuration" color="#9333EA" />
                     </View>
                 </Animated.View>
 
@@ -395,6 +535,8 @@ const DashboardScreen = () => {
                 onClose={() => setModalVisible(false)}
                 onConfirm={handleLogout}
             />
+
+            {renderCustomDrawer()}
         </View>
     );
 };
@@ -402,44 +544,43 @@ const DashboardScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#000',
-    },
-    watermarkContainer: {
-        ...StyleSheet.absoluteFillObject,
-        justifyContent: 'center',
-        alignItems: 'center',
-        top: 50,
+        backgroundColor: '#FFFFFF',
     },
     scrollContent: {
-        paddingTop: Platform.OS === 'android' ? 20 : 60,
+        paddingTop: Platform.OS === 'android' ? 45 : 60,
         paddingBottom: 40,
     },
     // Header
     header: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 20,
-        marginBottom: 25,
-        marginTop: 20,
+        marginBottom: 20,
+    },
+    // CHANGED: Transparent styled button
+    transparentMenuBtn: {
+        padding: 5,
+        // No background, no shadow, no border
+        backgroundColor: 'transparent',
     },
     dateText: {
         fontSize: 12,
-        color: 'rgba(255,255,255,0.6)',
         fontWeight: '600',
         textTransform: 'uppercase',
-        letterSpacing: 1,
+        letterSpacing: 1.2,
         marginBottom: 4,
     },
     greeting: {
-        fontSize: 26,
-        color: THEME.white,
-        fontWeight: 'bold',
+        fontSize: 22,
+        fontWeight: '700',
+        letterSpacing: -0.5,
     },
     profileBtn: {
-        borderWidth: 2,
         borderRadius: 25,
-        padding: 3,
+        padding: 2,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.1)',
+        backgroundColor: '#fff',
     },
     avatar: {
         width: 42,
@@ -448,7 +589,7 @@ const styles = StyleSheet.create({
     },
     // Carousel
     carouselSection: {
-        marginBottom: 25,
+        marginBottom: 30,
     },
     carouselContainer: {
         paddingLeft: 20,
@@ -456,12 +597,16 @@ const styles = StyleSheet.create({
     },
     bannerWrapper: {
         width: width - 40,
-        height: 160,
+        height: 170,
         marginRight: 15,
-        borderRadius: 16,
+        borderRadius: 20,
         overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: THEME.glassBorder,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.12,
+        shadowRadius: 16,
+        elevation: 8,
+        backgroundColor: '#fff',
     },
     bannerImage: {
         width: '100%',
@@ -471,77 +616,69 @@ const styles = StyleSheet.create({
     paginationContainer: {
         flexDirection: 'row',
         justifyContent: 'center',
-        marginTop: 10,
+        marginTop: 15,
     },
     paginationDot: {
         height: 6,
         width: 6,
         borderRadius: 3,
-        marginHorizontal: 3,
+        marginHorizontal: 4,
     },
     // Sections
     sectionContainer: {
         paddingHorizontal: 20,
-        marginBottom: 25,
+        marginBottom: 30,
     },
     sectionTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: THEME.white,
         marginBottom: 15,
-        opacity: 0.9,
+        letterSpacing: -0.3,
     },
-    // Finance Card
-    financeCard: {
-        borderRadius: 20,
-        padding: 24,
-        position: 'relative',
+    // Cards
+    cardBase: {
+        borderRadius: 24,
+        backgroundColor: '#fff',
         overflow: 'hidden',
         borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.8)',
     },
-    glassBorder: {
-        ...StyleSheet.absoluteFillObject,
-        borderWidth: 1,
-        borderColor: THEME.glassBorder,
-        borderRadius: 20,
+    shadowProp: {
+        shadowColor: "#94A3B8",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.1,
+        shadowRadius: 15,
+        elevation: 6,
     },
-    bgCircle: {
-        position: 'absolute',
-        borderRadius: 100,
-        backgroundColor: 'rgba(255,255,255,0.03)',
-    },
+
+    // Finance Card
     financeHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
     },
     labelFaint: {
-        color: 'rgba(255,255,255,0.6)',
         fontSize: 11,
-        fontWeight: '600',
+        fontWeight: '700',
         textTransform: 'uppercase',
         letterSpacing: 0.5,
-        marginBottom: 4,
+        marginBottom: 6,
     },
     bigMoneyText: {
         fontSize: 34,
-        fontWeight: 'bold',
-        color: THEME.white,
-        textShadowColor: 'rgba(0,0,0,0.5)',
-        textShadowOffset: { width: 0, height: 2 },
-        textShadowRadius: 4,
+        fontWeight: '800',
+        letterSpacing: -1,
     },
     iconCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
+        width: 48,
+        height: 48,
+        borderRadius: 16,
         justifyContent: 'center',
         alignItems: 'center',
     },
     divider: {
         height: 1,
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        marginVertical: 18,
+        marginVertical: 20,
     },
     financeRow: {
         flexDirection: 'row',
@@ -553,53 +690,46 @@ const styles = StyleSheet.create({
     financeLabelRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 4,
+        marginBottom: 6,
     },
     dot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        marginRight: 6,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        marginRight: 8,
     },
     verticalDivider: {
         width: 1,
-        height: 30,
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        marginHorizontal: 20,
+        height: 36,
+        marginHorizontal: 24,
     },
     valueText: {
         fontSize: 20,
-        fontWeight: 'bold',
-        color: THEME.white,
+        fontWeight: '700',
+        letterSpacing: -0.5,
     },
     // Demographics Card
-    demographicsCard: {
-        padding: 20,
-        borderRadius: 20,
-        position: 'relative',
-    },
     demoHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 15,
+        marginBottom: 24,
     },
     statTotalLabel: {
         fontSize: 14,
-        color: 'rgba(255,255,255,0.7)',
+        fontWeight: '600',
     },
     statTotalValue: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: THEME.white,
+        fontSize: 30,
+        fontWeight: '800',
+        letterSpacing: -1,
     },
     barContainer: {
         height: 8,
-        backgroundColor: 'rgba(255,255,255,0.1)',
         borderRadius: 4,
         flexDirection: 'row',
         overflow: 'hidden',
-        marginBottom: 15,
+        marginBottom: 20,
     },
     barSegment: {
         height: '100%',
@@ -611,7 +741,7 @@ const styles = StyleSheet.create({
     legendItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginRight: 20,
+        marginRight: 24,
     },
     legendDot: {
         width: 8,
@@ -621,11 +751,11 @@ const styles = StyleSheet.create({
     },
     legendText: {
         fontSize: 13,
-        color: 'rgba(255,255,255,0.7)',
+        fontWeight: '600',
     },
     legendValue: {
-        color: THEME.white,
         fontWeight: '700',
+        marginLeft: 6,
     },
     // Grid
     grid: {
@@ -635,34 +765,124 @@ const styles = StyleSheet.create({
     },
     actionItem: {
         width: '48%',
-        marginBottom: 15,
+        marginBottom: 16,
         borderRadius: 20,
-        overflow: 'hidden',
+        backgroundColor: '#fff',
     },
-    actionGradient: {
-        padding: 16,
+    actionContent: {
+        padding: 18,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        position: 'relative',
+        borderRadius: 20,
     },
     actionIconCircle: {
-        width: 38,
-        height: 38,
+        width: 40,
+        height: 40,
         borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
     },
     actionText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: THEME.white,
+        fontSize: 14,
+        fontWeight: '700',
         flex: 1,
-        marginLeft: 10,
+        marginLeft: 12,
     },
-    actionArrow: {
+    // --- DRAWER STYLES ---
+    drawerOverlay: {
+        flex: 1,
+        flexDirection: 'row',
+    },
+    drawerBackdrop: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: 'rgba(0,0,0,0.3)',
+    },
+    drawerContent: {
+        width: DRAWER_WIDTH,
+        height: '100%',
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#000',
+        shadowOffset: { width: 5, height: 0 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 20,
+    },
+    drawerInner: {
+        flex: 1,
+    },
+    drawerHeader: {
+        paddingTop: 60,
+        paddingBottom: 30,
+        alignItems: 'center',
+    },
+    drawerAvatarContainer: {
+        marginBottom: 16,
+        borderRadius: 55,
+        padding: 4,
+        borderWidth: 1,
+    },
+    drawerAvatar: {
+        width: 90,
+        height: 90,
+        borderRadius: 45,
+    },
+    drawerUsername: {
+        fontSize: 22,
+        fontWeight: '800',
+        marginBottom: 4,
+        letterSpacing: -0.5,
+    },
+    drawerHandle: {
+        fontSize: 14,
+        fontWeight: '500',
+        opacity: 0.8,
+    },
+    drawerSectionLabel: {
+        fontSize: 11,
+        fontWeight: '800',
+        marginLeft: 25,
+        marginBottom: 15,
+        letterSpacing: 1.5,
         opacity: 0.5,
-    }
+        textTransform: 'uppercase',
+    },
+    drawerItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        paddingHorizontal: 25,
+        marginHorizontal: 12,
+        borderRadius: 16,
+        marginBottom: 8,
+    },
+    drawerItemLabel: {
+        fontSize: 16,
+        fontWeight: '600',
+        marginLeft: 16,
+    },
+    drawerBottom: {
+        padding: 24,
+        borderTopWidth: 1,
+    },
+    logoutBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+        borderRadius: 18,
+        marginBottom: 16,
+    },
+    logoutText: {
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    versionText: {
+        textAlign: 'center',
+        fontSize: 12,
+        fontWeight: '500',
+        opacity: 0.6,
+    },
 });
 
 export default DashboardScreen;
